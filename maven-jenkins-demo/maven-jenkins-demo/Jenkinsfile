@@ -1,0 +1,72 @@
+pipeline {
+    agent any
+
+    tools {
+        // Names must match the tool configurations under
+        // Manage Jenkins > Tools on your Jenkins instance.
+        maven 'Maven-3.9'
+        jdk 'JDK-17'
+    }
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        // Example of a configurable/environment value used later in the pipeline.
+        APP_NAME = 'calculator'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh 'mvn -B clean compile'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                sh 'mvn -B test'
+            }
+            post {
+                always {
+                    // Publish JUnit results so Jenkins shows pass/fail trends
+                    junit 'target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                sh 'mvn -B package -DskipTests'
+            }
+        }
+
+        stage('Archive Artifacts') {
+            steps {
+                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "${env.APP_NAME} build #${env.BUILD_NUMBER} succeeded."
+        }
+        failure {
+            echo "${env.APP_NAME} build #${env.BUILD_NUMBER} failed. Check the logs above."
+        }
+        always {
+            cleanWs()
+        }
+    }
+}
